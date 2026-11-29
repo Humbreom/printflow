@@ -490,7 +490,36 @@ const form=(t,fs,v,cb)=>{M={t,fs,v:{...v},cb};render()};
 function ok(){const v={};M.fs.forEach(f=>{const el=document.getElementById('f_'+f.k);if(f.t=='file')return;const x=el.value;if(f.required&&!String(x).trim()){alert('Preencha o campo '+f.l+'.');el.focus();return}v[f.k]=f.t=='number'?parseFloat(x)||0:(f.k=='foto'&&!x?(M.v.foto||''):x)});if(M.fs.some(f=>f.required&&!String(v[f.k]||'').trim()))return;if(M.limitePagamento!=null&&(+v.val||0)>M.limitePagamento+0.001){alert('O valor recebido não pode superar o saldo pendente de '+R(M.limitePagamento)+'.');return}if(M.limitePagamento!=null&&(+v.val||0)<=0){alert('Informe um valor recebido maior que zero.');return}if(v.insta!==undefined){let h=String(v.insta).trim();h=h.replace(/^@+/,'');if(/instagram\.com/i.test(h)){try{h=new URL(/^https?:/i.test(h)?h:'https://'+h).pathname.split('/').filter(Boolean)[0]||''}catch(e){h=''}}else h=h.split(/[\/?#]/)[0];h=h.replace(/^@+/,'');v.insta=h?'@'+h:''}if(v.whats!==undefined){const d=String(v.whats).replace(/\D/g,'');if(d&&![10,11,12,13].includes(d.length)){alert('Confira o WhatsApp: informe DDD e número, com ou sem código do país.');return}v.whats=d}if(v.link){const u=String(v.link).trim();if(!/^https?:\/\//i.test(u)){alert('O link de compra precisa começar com http:// ou https://.');return}v.link=u}if(M.t.includes('Insumo')&&v.compraQtd>0&&v.compraValor>0)v.custo=+(v.compraValor/v.compraQtd).toFixed(4);if(M.t.includes('Insumo')){v.unidade=v.unidade||'un';v.funcao=v.funcao||'Outro'}const cb=M.cb;M=null;cb(v);sv();render()}
 const box=(t,txt,imp)=>{M={t,box:1,txt,imp};render()};
 const cp=()=>{const b=document.getElementById('bx');b.select();try{navigator.clipboard.writeText(b.value)}catch(e){}};
-function impJ(){try{S=JSON.parse(document.getElementById('bx').value);S.socialMetrics=Array.isArray(S.socialMetrics)?S.socialMetrics:[];S.socialConfig=S.socialConfig&&typeof S.socialConfig==='object'?S.socialConfig:{};S.ins=S.ins||[];S.insUso=S.insUso||[];S.inv=S.inv||[];S.dev=S.dev||[];S.ped=S.ped||[];S.fil=S.fil||[];S.prod=S.prod||[];S.categorias=Array.isArray(S.categorias)?S.categorias:[];S.bancoOrder=Array.isArray(S.bancoOrder)?S.bancoOrder:(S.bancos||[]).map(b=>b.id);S.filOrder=Array.isArray(S.filOrder)?S.filOrder:S.fil.map(f=>f.id);S.bancos=Array.isArray(S.bancos)?S.bancos:[];S.vendas=Array.isArray(S.vendas)?S.vendas:[];S.contasPagar=Array.isArray(S.contasPagar)?S.contasPagar:[];S.pecMov=Array.isArray(S.pecMov)?S.pecMov:[];S.cmpPanel=Object.assign({side:'right',floating:false,x:null,y:null,height:null,collapsed:false,blocks:['resumo','alertas','rapido']},S.cmpPanel&&typeof S.cmpPanel==='object'?S.cmpPanel:{});S.cmpPanel.side=S.cmpPanel.side==='left'?'left':'right';S.cmpPanel.blocks=Array.isArray(S.cmpPanel.blocks)?S.cmpPanel.blocks.filter(x=>['resumo','alertas','rapido'].includes(x)):['resumo','alertas','rapido'];if(!S.cmpPanel.blocks.length)S.cmpPanel.blocks=['resumo','alertas','rapido'];S.prodOrder=Array.isArray(S.prodOrder)?S.prodOrder:S.prod.map(p=>p.id);S.prod.forEach(p=>{p.categoria=p.categoria||'Geral';p.estoque=Number.isFinite(+p.estoque)?+p.estoque:0;p.minEstoque=+p.minEstoque||0});S.categorias=[...new Set(['Geral',...S.categorias,...S.prod.map(p=>p.categoria)])];sv();M=null;render()}catch(e){M.t='JSON inválido — tente de novo';render()}}
+/* PrintFlow 1.1 — valida o backup e só troca o estado depois de salvar. */
+function impJ(){
+ const estadoAnterior=S,input=document.getElementById('bx');let candidato;
+ try{
+  candidato=JSON.parse(input?.value||'');
+  if(!candidato||typeof candidato!=='object'||Array.isArray(candidato))throw new Error('O backup precisa ser um objeto JSON.');
+  const registros=['fil','ins','imp','cli','prod','ped','cx','uso','insUso','inv','dev','bancos','vendas','contasPagar','socialMetrics','pecMov'];
+  const listas=[...registros,'categorias','bancoOrder','filOrder','prodOrder'];
+  if(!listas.some(k=>Object.prototype.hasOwnProperty.call(candidato,k)))throw new Error('O JSON não parece ser um backup do PrintFlow.');
+  for(const k of listas)if(Object.prototype.hasOwnProperty.call(candidato,k)&&!Array.isArray(candidato[k]))throw new Error('O campo "'+k+'" precisa ser uma lista.');
+  for(const k of registros)if(Array.isArray(candidato[k])&&candidato[k].some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw new Error('Há um registro inválido na lista "'+k+'".');
+  for(const k of ['socialConfig','cmpPanel'])if(candidato[k]!=null&&(typeof candidato[k]!=='object'||Array.isArray(candidato[k])))throw new Error('A configuração "'+k+'" está em formato inválido.');
+  for(const k of registros)candidato[k]=Array.isArray(candidato[k])?candidato[k]:[];
+  candidato.socialMetrics=Array.isArray(candidato.socialMetrics)?candidato.socialMetrics:[];
+  candidato.socialConfig=candidato.socialConfig&&typeof candidato.socialConfig==='object'?candidato.socialConfig:{};
+  candidato.categorias=Array.isArray(candidato.categorias)?candidato.categorias:[];
+  candidato.bancoOrder=Array.isArray(candidato.bancoOrder)?candidato.bancoOrder:candidato.bancos.map(b=>b.id);
+  candidato.filOrder=Array.isArray(candidato.filOrder)?candidato.filOrder:candidato.fil.map(f=>f.id);
+  candidato.cmpPanel=Object.assign({side:'right',floating:false,x:null,y:null,height:null,collapsed:false,blocks:['resumo','alertas','rapido']},candidato.cmpPanel&&typeof candidato.cmpPanel==='object'?candidato.cmpPanel:{});
+  candidato.cmpPanel.side=candidato.cmpPanel.side==='left'?'left':'right';
+  const blocosValidos=['resumo','alertas','rapido'];candidato.cmpPanel.blocks=Array.isArray(candidato.cmpPanel.blocks)?candidato.cmpPanel.blocks.filter(x=>blocosValidos.includes(x)):blocosValidos.slice();if(!candidato.cmpPanel.blocks.length)candidato.cmpPanel.blocks=blocosValidos.slice();
+  candidato.prodOrder=Array.isArray(candidato.prodOrder)?candidato.prodOrder:candidato.prod.map(p=>p.id);
+  candidato.prod.forEach(p=>{p.categoria=p.categoria||'Geral';p.estoque=Number.isFinite(+p.estoque)?+p.estoque:0;p.minEstoque=+p.minEstoque||0});
+  candidato.imp.forEach(p=>{p.manut=Array.isArray(p.manut)?p.manut:[];p.historico=Array.isArray(p.historico)?p.historico:[];p.calibracao=Array.isArray(p.calibracao)?p.calibracao:[]});
+  candidato.categorias=[...new Set(['Geral',...candidato.categorias,...candidato.prod.map(p=>p.categoria)])];
+ }catch(err){console.warn('PrintFlow: backup rejeitado; os dados atuais foram preservados.',err);alert('Backup não importado: '+String(err.message||'JSON inválido'));return}
+ S=candidato;
+ if(!sv()){S=estadoAnterior;alert('O navegador não conseguiu salvar o backup. Os dados atuais foram preservados. Faça uma exportação do backup e verifique o espaço/permissões do navegador.');render();return}
+ M=null;render()
+}
 function ed(k,id){const o=id?find(k,id):{};form((id?'Editar ':'Novo(a) ')+T[k],F[k],{...(D[k]?D[k]():{}),...o},v=>{if(k=='ins'&&v.compraQtd>0&&v.compraValor>0)v.custo=+(v.compraValor/v.compraQtd).toFixed(4);if(id)Object.assign(o,v);else{if(k=='fil'&&!v.atu)v.atu=v.ini;if(k=='ins'&&v.compraQtd>0&&v.qtd<=0)v.qtd=v.compraQtd;if(k=='inv'&&v.orig=='e')S.cx.push({id:nid(),data:v.data,tipo:'s',cat:v.tipo=='i'?'Investimento':'Insumo',desc:v.item,val:v.val});if(k=='ins'){const item={id:nid(),...(D[k]?D[k]():{}),...v};if(+v.compraQtd>0&&+v.compraValor>0)item.compras=[{id:nid(),data:v.compraData||today(),qtd:+v.compraQtd,valor:+v.compraValor,custoUnitario:+(+v.compraValor/+v.compraQtd).toFixed(4),fornecedor:v.fornecedor||'',observacao:v.observacao||''}];S.ins.push(item)}else (k=='banco'?S.bancos:S[k]).push({id:nid(),...(D[k]?D[k]():{}),...v});if(k=='fil'){S.filOrder=S.filOrder||[];S.filOrder.push(S[k][S[k].length-1].id)}}})}
 function del(k,id){const coll=k=='banco'?'bancos':k,o=(S[coll]||[]).find(x=>x.id==id);if(!o)return;const nome=o.nome||o.desc||o.item||o.cat||o.cor||('registro #'+id);if(!confirm('Tem certeza de que deseja excluir '+T[k]+'?\n\n'+nome+'\n\nEssa ação não pode ser desfeita.'))return;if(k=='banco'&&S.cx.some(x=>x.bankId==id)){alert('Esta conta possui movimentações vinculadas; mantenha o cadastro para preservar o histórico.');return}if(k=='prod'&&(S.vendas.some(v=>v.prodId==id)||S.ped.some(p=>p.prodId==id))){alert('Esta peça tem vendas ou pedidos vinculados e não pode ser excluída sem perder o histórico.');return}S[coll]=S[coll].filter(x=>x.id!=id);if(k=='prod')S.prodOrder=(S.prodOrder||[]).filter(x=>x!=id);if(k=='banco')S.bancoOrder=(S.bancoOrder||[]).filter(x=>x!=id);if(k=='fil')S.filOrder=(S.filOrder||[]).filter(x=>x!=id);sv();render()}
 const act=(k,id)=>`<button class="mut" onclick="ed('${k}',${id})">✎</button> <button class="text-red-400" onclick="del('${k}',${id})">🗑</button>`;
@@ -1613,27 +1642,35 @@ function pfRefreshFin(){
 }
 
 /* Backup validado antes de substituir o estado em memória ou gravar localmente. */
+/* PrintFlow 1.1 — valida o backup e só troca o estado depois de salvar. */
 function impJ(){
- const input=document.getElementById('bx');let candidate;
+ const estadoAnterior=S,input=document.getElementById('bx');let candidato;
  try{
-  candidate=JSON.parse(input?.value||'');
-  if(!candidate||typeof candidate!=='object'||Array.isArray(candidate))throw new Error('O backup deve ser um objeto JSON.');
-  const known=['fil','ins','imp','cli','prod','ped','cx','uso','insUso','inv','dev','bancos','vendas','contasPagar','categorias','socialMetrics','pecMov'];
-  if(!known.some(k=>Array.isArray(candidate[k])))throw new Error('O JSON não contém coleções reconhecíveis do PrintFlow.');
-  for(const k of known)if(Object.prototype.hasOwnProperty.call(candidate,k)&&!Array.isArray(candidate[k]))throw new Error(`O campo “${k}” precisa ser uma lista.`);
-  for(const k of known)if(!Array.isArray(candidate[k]))candidate[k]=[];
-  candidate.socialConfig=candidate.socialConfig&&typeof candidate.socialConfig==='object'&&!Array.isArray(candidate.socialConfig)?candidate.socialConfig:{};
-  candidate.bancoOrder=Array.isArray(candidate.bancoOrder)?candidate.bancoOrder:candidate.bancos.map(b=>b?.id).filter(x=>x!=null);
-  candidate.filOrder=Array.isArray(candidate.filOrder)?candidate.filOrder:candidate.fil.map(f=>f?.id).filter(x=>x!=null);
-  candidate.prodOrder=Array.isArray(candidate.prodOrder)?candidate.prodOrder:candidate.prod.map(p=>p?.id).filter(x=>x!=null);
-  candidate.cmpPanel=Object.assign({side:'right',floating:false,x:null,y:null,height:null,collapsed:false,blocks:['resumo','alertas','rapido']},candidate.cmpPanel&&typeof candidate.cmpPanel==='object'?candidate.cmpPanel:{});
-  candidate.cmpPanel.side=candidate.cmpPanel.side==='left'?'left':'right';
-  const validBlocks=['resumo','alertas','rapido'];candidate.cmpPanel.blocks=Array.isArray(candidate.cmpPanel.blocks)?candidate.cmpPanel.blocks.filter(x=>validBlocks.includes(x)):validBlocks.slice();if(!candidate.cmpPanel.blocks.length)candidate.cmpPanel.blocks=validBlocks.slice();
-  candidate.prod.forEach(p=>{if(!p||typeof p!=='object')return;p.categoria=p.categoria||'Geral';p.estoque=Number.isFinite(+p.estoque)?+p.estoque:0;p.minEstoque=+p.minEstoque||0});
-  candidate.imp.forEach(p=>{if(!p||typeof p!=='object')return;p.manut=Array.isArray(p.manut)?p.manut:[];p.historico=Array.isArray(p.historico)?p.historico:[];p.calibracao=Array.isArray(p.calibracao)?p.calibracao:[]});
-  candidate.categorias=[...new Set(['Geral',...candidate.categorias,...candidate.prod.map(p=>p?.categoria).filter(Boolean)])];
- }catch(err){alert('Backup não importado: '+String(err.message||'JSON inválido'));return}
- S=candidate;M=null;sv();render()
+  candidato=JSON.parse(input?.value||'');
+  if(!candidato||typeof candidato!=='object'||Array.isArray(candidato))throw new Error('O backup precisa ser um objeto JSON.');
+  const registros=['fil','ins','imp','cli','prod','ped','cx','uso','insUso','inv','dev','bancos','vendas','contasPagar','socialMetrics','pecMov'];
+  const listas=[...registros,'categorias','bancoOrder','filOrder','prodOrder'];
+  if(!listas.some(k=>Object.prototype.hasOwnProperty.call(candidato,k)))throw new Error('O JSON não parece ser um backup do PrintFlow.');
+  for(const k of listas)if(Object.prototype.hasOwnProperty.call(candidato,k)&&!Array.isArray(candidato[k]))throw new Error('O campo "'+k+'" precisa ser uma lista.');
+  for(const k of registros)if(Array.isArray(candidato[k])&&candidato[k].some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw new Error('Há um registro inválido na lista "'+k+'".');
+  for(const k of ['socialConfig','cmpPanel'])if(candidato[k]!=null&&(typeof candidato[k]!=='object'||Array.isArray(candidato[k])))throw new Error('A configuração "'+k+'" está em formato inválido.');
+  for(const k of registros)candidato[k]=Array.isArray(candidato[k])?candidato[k]:[];
+  candidato.socialMetrics=Array.isArray(candidato.socialMetrics)?candidato.socialMetrics:[];
+  candidato.socialConfig=candidato.socialConfig&&typeof candidato.socialConfig==='object'?candidato.socialConfig:{};
+  candidato.categorias=Array.isArray(candidato.categorias)?candidato.categorias:[];
+  candidato.bancoOrder=Array.isArray(candidato.bancoOrder)?candidato.bancoOrder:candidato.bancos.map(b=>b.id);
+  candidato.filOrder=Array.isArray(candidato.filOrder)?candidato.filOrder:candidato.fil.map(f=>f.id);
+  candidato.cmpPanel=Object.assign({side:'right',floating:false,x:null,y:null,height:null,collapsed:false,blocks:['resumo','alertas','rapido']},candidato.cmpPanel&&typeof candidato.cmpPanel==='object'?candidato.cmpPanel:{});
+  candidato.cmpPanel.side=candidato.cmpPanel.side==='left'?'left':'right';
+  const blocosValidos=['resumo','alertas','rapido'];candidato.cmpPanel.blocks=Array.isArray(candidato.cmpPanel.blocks)?candidato.cmpPanel.blocks.filter(x=>blocosValidos.includes(x)):blocosValidos.slice();if(!candidato.cmpPanel.blocks.length)candidato.cmpPanel.blocks=blocosValidos.slice();
+  candidato.prodOrder=Array.isArray(candidato.prodOrder)?candidato.prodOrder:candidato.prod.map(p=>p.id);
+  candidato.prod.forEach(p=>{p.categoria=p.categoria||'Geral';p.estoque=Number.isFinite(+p.estoque)?+p.estoque:0;p.minEstoque=+p.minEstoque||0});
+  candidato.imp.forEach(p=>{p.manut=Array.isArray(p.manut)?p.manut:[];p.historico=Array.isArray(p.historico)?p.historico:[];p.calibracao=Array.isArray(p.calibracao)?p.calibracao:[]});
+  candidato.categorias=[...new Set(['Geral',...candidato.categorias,...candidato.prod.map(p=>p.categoria)])];
+ }catch(err){console.warn('PrintFlow: backup rejeitado; os dados atuais foram preservados.',err);alert('Backup não importado: '+String(err.message||'JSON inválido'));return}
+ S=candidato;
+ if(!sv()){S=estadoAnterior;alert('O navegador não conseguiu salvar o backup. Os dados atuais foram preservados. Faça uma exportação do backup e verifique o espaço/permissões do navegador.');render();return}
+ M=null;render()
 }
 
 /* Edição compatível de cadastros; compra direta de sócio tem contrapartida explícita. */
